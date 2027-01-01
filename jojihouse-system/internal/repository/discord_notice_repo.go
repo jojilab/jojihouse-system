@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"jojihouse-system/internal/model"
 	"log"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 )
 
@@ -14,6 +16,7 @@ import (
 type WebhookPayload struct {
 	Username  string  `json:"username"`
 	AvatarURL string  `json:"avatar_url"`
+	Content   string  `json:"content,omitempty"`
 	Embeds    []Embed `json:"embeds"`
 }
 
@@ -53,6 +56,38 @@ func (r *DiscordNoticeRepository) NoticeExit(userName string, remainingEntries s
 	} else {
 		log.Println("[Webhook] ", "Exit notice sent successfully")
 	}
+}
+
+// 長時間滞在しているユーザーがいることを、在室メンバーの一覧を付けてハウス管理者向けのチャンネルに通知
+func (r *DiscordNoticeRepository) NoticeLongStay(users []model.CurrentUser, now time.Time) error {
+	lines := make([]string, 0, len(users))
+	longestHours := 0
+	for _, user := range users {
+		enteredAt := user.EnteredAt.In(time.Local)
+		hours := int(now.Sub(enteredAt).Hours())
+		longestHours = max(longestHours, hours)
+		lines = append(lines, fmt.Sprintf(
+			"- %s: %s(%s) %s 入室 (%d時間経過)",
+			user.Name,
+			enteredAt.Format("01月02日"),
+			weekdays[enteredAt.Weekday()],
+			enteredAt.Format("15:04"),
+			hours,
+		))
+	}
+
+	return r.send(os.Getenv("WEBHOOK_HOUSE_ADMIN_URL"), WebhookPayload{
+		Username:  os.Getenv("WEBHOOK_USERNAME"),
+		AvatarURL: os.Getenv("WEBHOOK_AVATAR_URL"),
+		Content:   fmt.Sprintf("滞在時間が%d時間を超えているメンバーがいます。\n打刻漏れが無いか確認してください。", longestHours),
+		Embeds: []Embed{
+			{
+				Title:       "在室メンバー",
+				Description: strings.Join(lines, "\n"),
+				Color:       0xF1C40F,
+			},
+		},
+	})
 }
 
 func (r *DiscordNoticeRepository) noticeAccess(userName string, accessType string, remainingEntries string) error {
@@ -95,6 +130,11 @@ func (r *DiscordNoticeRepository) noticeAccess(userName string, accessType strin
 		},
 	}
 
+	return r.send(WEBHOOK_URL, payload)
+}
+
+// Webhookにペイロードを送信
+func (r *DiscordNoticeRepository) send(webhookURL string, payload WebhookPayload) error {
 	// ペイロードをJSON形式のバイト配列に変換（マーシャリング）
 	jsonPayload, err := json.Marshal(payload)
 	if err != nil {
@@ -102,13 +142,13 @@ func (r *DiscordNoticeRepository) noticeAccess(userName string, accessType strin
 	}
 
 	// HTTP POSTリクエストを作成して送信
-	req, err := http.NewRequest("POST", WEBHOOK_URL, bytes.NewBuffer(jsonPayload))
+	req, err := http.NewRequest("POST", webhookURL, bytes.NewBuffer(jsonPayload))
 	if err != nil {
 		return fmt.Errorf("リクエストの作成に失敗しました: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 
-	client := &http.Client{}
+	client := &http.Client{Timeout: 10 * time.Second}
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("リクエストの送信に失敗しました: %v", err)
@@ -117,6 +157,9 @@ func (r *DiscordNoticeRepository) noticeAccess(userName string, accessType strin
 
 	// レスポンスを表示
 	log.Println("[Webhook] ", "Response Status:", resp.Status)
+	if resp.StatusCode >= 300 {
+		return fmt.Errorf("Webhookがエラーを返しました: %s", resp.Status)
+	}
 
 	return nil
 }
