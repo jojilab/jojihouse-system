@@ -1,5 +1,5 @@
 # Ofeliaの公式イメージをベースにする
-FROM mcuadros/ofelia:latest
+FROM mcuadros/ofelia:0.3.22
 
 # Ofeliaコンテナ内でdockerコマンドを使えるようにインストールする
 # OfeliaはAlpine Linuxベースなのでapkコマンドを使用
