@@ -79,7 +79,7 @@ func (r *DiscordNoticeRepository) NoticeLongStay(users []model.CurrentUser, now 
 	return r.send(os.Getenv("WEBHOOK_HOUSE_ADMIN_URL"), WebhookPayload{
 		Username:  os.Getenv("WEBHOOK_USERNAME"),
 		AvatarURL: os.Getenv("WEBHOOK_AVATAR_URL"),
-		Content:   fmt.Sprintf("滞在時間が%d時間を超えているメンバーがいます。打刻漏れが無いか確認してください。", longestHours),
+		Content:   fmt.Sprintf("滞在時間が%d時間を超えているメンバーがいます。\n打刻漏れが無いか確認してください。", longestHours),
 		Embeds: []Embed{
 			{
 				Title:       "在室メンバー",

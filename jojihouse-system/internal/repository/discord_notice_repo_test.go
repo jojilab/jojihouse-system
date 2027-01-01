@@ -31,7 +31,7 @@ func TestNoticeLongStayContent(t *testing.T) {
 	}
 
 	// 最も長く滞在しているユーザーの経過時間が入る
-	want := "滞在時間が48時間を超えているメンバーがいます。打刻漏れが無いか確認してください。"
+	want := "滞在時間が48時間を超えているメンバーがいます。\n打刻漏れが無いか確認してください。"
 	if got.Content != want {
 		t.Errorf("content = %q, want %q", got.Content, want)
 	}
