@@ -61,22 +61,25 @@ func (r *DiscordNoticeRepository) NoticeExit(userName string, remainingEntries s
 // 長時間滞在しているユーザーがいることを、在室メンバーの一覧を付けてハウス管理者向けのチャンネルに通知
 func (r *DiscordNoticeRepository) NoticeLongStay(users []model.CurrentUser, now time.Time) error {
 	lines := make([]string, 0, len(users))
+	longestHours := 0
 	for _, user := range users {
 		enteredAt := user.EnteredAt.In(time.Local)
+		hours := int(now.Sub(enteredAt).Hours())
+		longestHours = max(longestHours, hours)
 		lines = append(lines, fmt.Sprintf(
 			"- %s: %s(%s) %s 入室 (%d時間経過)",
 			user.Name,
 			enteredAt.Format("01月02日"),
 			weekdays[enteredAt.Weekday()],
 			enteredAt.Format("15:04"),
-			int(now.Sub(enteredAt).Hours()),
+			hours,
 		))
 	}
 
 	return r.send(os.Getenv("WEBHOOK_HOUSE_ADMIN_URL"), WebhookPayload{
 		Username:  os.Getenv("WEBHOOK_USERNAME"),
 		AvatarURL: os.Getenv("WEBHOOK_AVATAR_URL"),
-		Content:   "滞在時間が24時間を超えているメンバーがいます。打刻漏れが無いか確認してください。",
+		Content:   fmt.Sprintf("滞在時間が%d時間を超えているメンバーがいます。打刻漏れが無いか確認してください。", longestHours),
 		Embeds: []Embed{
 			{
 				Title:       "在室メンバー",
