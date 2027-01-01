@@ -6,6 +6,7 @@ import (
 	"jojihouse-system/internal/database"
 	"jojihouse-system/internal/repository"
 	"jojihouse-system/internal/service"
+	"log"
 	"os"
 	"strings"
 	"time"
@@ -45,6 +46,14 @@ func main() {
 	adminManagementService := service.NewAdminManagementService(userRepo, roleRepo, accessLogRepo, remainingEntriesLogRepo, paymentLogRepo)
 	// userPortalサービス
 	userPortalService := service.NewUserPortalService(userRepo, roleRepo, accessLogRepo, remainingEntriesLogRepo, currentUsersRepo)
+
+	// 長時間滞在の通知を開始
+	if os.Getenv("WEBHOOK_HOUSE_ADMIN_URL") != "" {
+		longStayAlertService := service.NewLongStayAlertService(currentUsersRepo, discordNoticeRepository)
+		go longStayAlertService.Run()
+	} else {
+		log.Println("WEBHOOK_HOUSE_ADMIN_URL is not set. Long stay alert is disabled.")
+	}
 
 	// EntranceHandler
 	entranceHandler := handler.NewEntranceHandler(entranceService, userPortalService)
