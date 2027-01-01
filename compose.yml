@@ -107,6 +107,8 @@ services:
       dockerfile: Dockerfile
     container_name: ofelia_scheduler
     restart: always
+    # Ofeliaは既定でホスト上の全コンテナのラベルを読むため、このcomposeのジョブだけに絞る
+    command: daemon --docker -f label=com.docker.compose.project=${COMPOSE_PROJECT_NAME}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
     environment:
