@@ -16,11 +16,11 @@ func NewRoleHandler(service *service.UserPortalService) *RoleHandler {
 	return &RoleHandler{service: service}
 }
 
-// @Summary 全ロール取得
+// @Summary ロール一覧を取得
 // @Tags ロール管理
-// @Description 存在する全ロールをまとめて取得
 // @Produce json
-// @Success 200 {object} []response.Role
+// @Success 200 {object} object{roles=[]response.Role}
+// @Failure 400 {object} response.Error "ロール一覧の取得に失敗"
 // @Router /roles [get]
 func (h *RoleHandler) GetAllRoles(c *gin.Context) {
 	res, err := h.service.GetAllRoles()

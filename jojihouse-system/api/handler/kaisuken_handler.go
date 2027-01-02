@@ -25,13 +25,15 @@ func NewKaisukenHandler(
 	}
 }
 
-// @Summary 回数券購入
+// @Summary 回数券を購入
 // @Tags 回数券
-// @Description ユーザーが回数券を購入します
+// @Description 入場可能回数をcountの分だけ増やし、支払いログを記録します。
 // @Accept json
 // @Produce json
-// @Param kaisuken body request.BuyKaisuken true "回数券購入のリクエストデータ"
-// @Success 200 {object} map[string]string
+// @Param kaisuken body request.BuyKaisuken true "購入内容"
+// @Success 200 {object} object{time=string,amount=int,payway=string,description=string}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /kaisuken [post]
 func (h *KaisukenHandler) BuyKaisuken(c *gin.Context) {
 	var req request.BuyKaisuken

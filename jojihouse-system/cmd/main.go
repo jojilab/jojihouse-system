@@ -15,6 +15,10 @@ import (
 	"github.com/gin-gonic/gin"
 )
 
+// @title JOJIハウス管理システム API
+// @version 1.0
+// @description 認証はありません。LAN内で使う前提です。
+// @description 値が未設定の項目と、0件の一覧はnullを返します。
 func main() {
 	// DBへ接続
 	database.ConnectPostgres()

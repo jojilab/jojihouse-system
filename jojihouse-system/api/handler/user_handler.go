@@ -22,12 +22,16 @@ func NewUserHandler(userPortalService *service.UserPortalService, adminManagemen
 	return &UserHandler{userPortalService: userPortalService, adminManagementService: adminManagementService}
 }
 
-// @Summary ユーザーを新規作成
+// @Summary ユーザーを作成
 // @Tags ユーザー管理
+// @Description barcodeは必須です。省略するか、登録済みの値を指定すると500を返します。
+// @Accept json
 // @Produce json
 // @Param user body request.CreateUser true "ユーザー情報"
-// @Success 200 {object} response.User
-// @Router /users [POST]
+// @Success 200 {object} object{user=response.User}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
+// @Router /users [post]
 func (h *UserHandler) CreateUser(c *gin.Context) {
 	var req request.CreateUser
 	// リクエストの解読
@@ -53,12 +57,14 @@ func (h *UserHandler) CreateUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"user": res})
 }
 
-// @Summary ユーザー情報取得
-// @Description 指定したユーザーの情報を取得します
+// @Summary ユーザーを取得
 // @Tags ユーザー管理
 // @Produce json
 // @Param user_id path int true "ユーザーID"
 // @Success 200 {object} response.User
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 404 {object} response.Error "ユーザーが見つからない"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id} [get]
 func (h *UserHandler) GetUserByID(c *gin.Context) {
 	// URLパラメータから user_id を取得
@@ -95,11 +101,14 @@ func (h *UserHandler) GetUserByID(c *gin.Context) {
 	c.JSON(http.StatusOK, user)
 }
 
-// @Summary ユーザーの情報取得
+// @Summary ユーザー一覧を取得
 // @Tags ユーザー管理
+// @Description barcodeを指定した場合、usersは配列ではなく、該当するユーザー1件のオブジェクトになります。
 // @Produce json
-// @Param barcode path int false "バーコード"
-// @Success 200 {object} []response.User
+// @Param barcode query string false "バーコード"
+// @Success 200 {object} object{users=[]response.User}
+// @Failure 404 {object} response.Error "バーコードに対応するユーザーが見つからない"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users [get]
 func (h *UserHandler) GetUsers(c *gin.Context) {
 	// クエリパラメータからbarcodeを取得
@@ -150,14 +159,17 @@ func (h *UserHandler) GetUsers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"users": res})
 }
 
-// @Summary ユーザー情報を更新
-// @Description 指定したユーザーの情報を更新します（部分更新）
-// @Accept json
+// @Summary ユーザーを更新
 // @Tags ユーザー管理
+// @Description 指定した項目だけを更新します。
+// @Accept json
 // @Produce json
 // @Param user_id path int true "ユーザーID"
-// @Param user body request.UpdateUser true "更新するユーザー情報（部分的に送信可能）"
-// @Success 200 {object} map[string]string
+// @Param user body request.UpdateUser true "更新する項目"
+// @Success 200 {object} object{message=string}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 404 {object} response.Error "ユーザーが見つからない"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id} [patch]
 func (h *UserHandler) UpdateUser(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
@@ -202,11 +214,14 @@ func (h *UserHandler) UpdateUser(c *gin.Context) {
 }
 
 // @Summary ユーザーを削除
-// @Description 指定したユーザーを削除します
 // @Tags ユーザー管理
+// @Description ロールが付いているユーザーは削除できず、500を返します。
 // @Produce json
 // @Param user_id path int true "ユーザーID"
-// @Success 200 {object} map[string]string
+// @Success 200 {object} object{message=string}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 404 {object} response.Error "ユーザーが見つからない"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id} [delete]
 func (h *UserHandler) DeleteUser(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
@@ -240,12 +255,13 @@ func (h *UserHandler) DeleteUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Success"})
 }
 
-// @Summary 指定ユーザーのロールを取得
-// @Description 指定したユーザーが持つロールを取得します
+// @Summary ユーザーのロールを取得
 // @Tags ユーザー管理
 // @Produce json
 // @Param user_id path int true "ユーザーID"
-// @Success 200 {object} []response.Role
+// @Success 200 {object} object{roles=[]response.Role}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id}/roles [get]
 func (h *UserHandler) GetRolesByUserID(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
@@ -279,14 +295,15 @@ func (h *UserHandler) GetRolesByUserID(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"roles": res})
 }
 
-// @Summary 指定ユーザーにロールを追加
-// @Description 指定したユーザーにロールを追加します
-// @Accept json
+// @Summary ユーザーにロールを追加
 // @Tags ユーザー管理
+// @Accept json
 // @Produce json
 // @Param user_id path int true "ユーザーID"
-// @Param role body request.AddRole true "追加するロールのID"
-// @Success 200 {object} map[string]string
+// @Param role body request.AddRole true "追加するロール"
+// @Success 200 {object} object{message=string}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id}/roles [post]
 func (h *UserHandler) AddRoleToUser(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
@@ -329,13 +346,14 @@ func (h *UserHandler) AddRoleToUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Success"})
 }
 
-// @Summary 指定ユーザーのロールを削除
-// @Description 指定したユーザーからロールを削除します
+// @Summary ユーザーからロールを削除
 // @Tags ユーザー管理
 // @Produce json
 // @Param user_id path int true "ユーザーID"
 // @Param role_id path int true "ロールID"
-// @Success 200 {object} map[string]string
+// @Success 200 {object} object{message=string}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id}/roles/{role_id} [delete]
 func (h *UserHandler) RemoveRoleFromUser(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
@@ -378,12 +396,15 @@ func (h *UserHandler) RemoveRoleFromUser(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"message": "Success"})
 }
 
-// @Summary ユーザーのログを取得
-// @Description 指定したユーザーの各ログを取得します
+// @Summary ユーザーの入場可能回数の変更ログを取得
 // @Tags ユーザー管理
+// @Description 1回に最大50件を返します。
 // @Produce json
 // @Param user_id path int true "ユーザーID"
-// @Success 200 {object} response.Logs
+// @Param last_id query string false "前回取得した最後のログID(ページネーション用)"
+// @Success 200 {object} object{logs=response.Logs}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /users/{user_id}/logs [get]
 func (h *UserHandler) GetUserLogs(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
@@ -415,6 +436,18 @@ func (h *UserHandler) GetUserLogs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"logs": logs})
 }
 
+// @Summary 入場可能回数を増減
+// @Tags ユーザー管理
+// @Description deltaが正なら増やし、負なら減らします。0は指定できません。
+// @Accept json
+// @Produce json
+// @Param user_id path int true "ユーザーID"
+// @Param body body request.ChangeRemainingEntries true "増減する回数と理由"
+// @Success 200 {object} object{message=string}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 404 {object} response.Error "ユーザーが見つからない"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
+// @Router /users/{user_id}/remainingentries [post]
 func (h *UserHandler) ChangeRemainingEntries(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
 	if err != nil {

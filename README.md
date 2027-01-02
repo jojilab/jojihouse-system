@@ -38,6 +38,7 @@ Discordに通知しない場合は、`.env` の `WEBHOOK_URL` と `WEBHOOK_HOUSE
 - Web画面: http://localhost:1024
 - API: http://localhost:8080
 - pgweb（PostgreSQLの閲覧）: http://localhost:8081
+- API仕様書（Swagger UI）: http://localhost:8082
 
 Goのコードは、保存すると自動で再ビルドされます。停止は `make dev/down` です。
 
@@ -74,10 +75,16 @@ APIのログは `log/jojihouse/` に出力されます。
 
 ## 仕様
 
-- APIのエンドポイント: [`jojihouse-system/api/router`](jojihouse-system/api/router)
+- API: [`docs/swagger.yaml`](docs/swagger.yaml)（開発環境ではSwagger UIで見られます）
 - PostgreSQLのスキーマ: [`script/db-init/postgres`](script/db-init/postgres)
 - MongoDBのデータ構造: [`jojihouse-system/internal/model`](jojihouse-system/internal/model)
 - 環境変数: [`.env.sample`](.env.sample)
+
+`docs/swagger.yaml` は、`jojihouse-system/api/handler` のコメントから生成しています。直接編集せず、APIを変更したらコメントも直して再生成してください（Goが必要です）。
+
+```sh
+cd jojihouse-system && make swag
+```
 
 ## ライセンス
 

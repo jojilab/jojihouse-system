@@ -23,13 +23,16 @@ func NewEntranceHandler(entranceService *service.EntranceService, userPortalServ
 	return &EntranceHandler{entranceService: entranceService, userPortalService: userPortalService}
 }
 
-// @Summary 入退室記録
-// @Tags エントランス(入退室)管理
-// @Description ユーザーの入室または退室を記録します
+// @Summary 入退室を記録
+// @Tags 入退室管理
+// @Description typeがautoの場合、在室中なら退室、それ以外なら入室として記録します。
 // @Accept json
 // @Produce json
-// @Param entrance body request.Entrance true "入退室データ"
-// @Success 200 {object} response.Entrance
+// @Param entrance body request.Entrance true "打刻内容"
+// @Success 200 {object} object{entrance_log=response.Entrance}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 404 {object} response.Error "バーコードに対応するユーザーが見つからない"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /entrance [post]
 func (h *EntranceHandler) RecordEntrance(c *gin.Context) {
 	var req request.Entrance
@@ -121,11 +124,11 @@ func (h *EntranceHandler) RecordEntrance(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"entrance_log": response})
 }
 
-// @Summary 在室ユーザー取得
-// @Tags エントランス(入退室)管理
-// @Description 現在ハウス内にいるユーザーの一覧を取得します
+// @Summary 在室メンバーを取得
+// @Tags 入退室管理
 // @Produce json
-// @Success 200 {object} []response.User
+// @Success 200 {object} object{current_users=[]model.CurrentUser}
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /entrance/current [get]
 func (h *EntranceHandler) GetCurrentUsers(c *gin.Context) {
 	currentUsers, err := h.userPortalService.GetCurrentUsers()
@@ -141,14 +144,16 @@ func (h *EntranceHandler) GetCurrentUsers(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"current_users": currentUsers})
 }
 
-// @Summary アクセスログを取得
-// @Tags エントランス(入退室)管理
-// @Description すべてのユーザーの入退室ログを取得します
+// @Summary 入退室ログを取得
+// @Tags 入退室管理
+// @Description 新しい順に返します。
 // @Produce json
-// @Param last_id query string false "前回のログID（ページネーション用）"
-// @Param limit query int false "取得するログの件数（デフォルト10）"
-// @Param date query string false "対象日（YYYY-MM-DD形式）"
-// @Success 200 {object} []response.AccessLog
+// @Param last_id query string false "前回取得した最後のログID(ページネーション用)"
+// @Param limit query int false "取得件数(最大50)" default(10)
+// @Param date query string false "対象日(YYYY-MM-DD)。UTCの日付として扱うため、日本時間では9時から翌日9時までが対象"
+// @Success 200 {object} object{access_logs=[]response.AccessLog}
+// @Failure 400 {object} response.Error "リクエストの内容が誤っている"
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /entrance/logs [get]
 func (h *EntranceHandler) GetAccessLogs(c *gin.Context) {
 	lastID := c.Query("last_id") // クエリパラメータから lastID を取得
@@ -200,14 +205,15 @@ func (h *EntranceHandler) GetAccessLogs(c *gin.Context) {
 	c.JSON(http.StatusOK, gin.H{"access_logs": accessLogs})
 }
 
-// @Summary アクセスログをユーザー指定で取得
-// @Tags エントランス(入退室)管理
-// @Description 指定したユーザーの入退室ログを取得します
+// @Summary ユーザーの入退室ログを取得
+// @Tags 入退室管理
+// @Description 新しい順に返します。
 // @Produce json
 // @Param user_id path int true "ユーザーID"
-// @Param last_id query string false "前回のログID（ページネーション用）"
-// @Param limit query int false "取得するログの件数（デフォルト10）"
-// @Success 200 {object} []response.AccessLog
+// @Param last_id query string false "前回取得した最後のログID(ページネーション用)"
+// @Param limit query int false "取得件数(最大50)" default(10)
+// @Success 200 {object} object{access_logs=[]response.AccessLog}
+// @Failure 500 {object} response.Error "サーバー内部のエラー"
 // @Router /entrance/logs/{user_id} [get]
 func (h *EntranceHandler) GetAccessLogsByUserID(c *gin.Context) {
 	userID, err := strconv.Atoi(c.Param("user_id"))
