@@ -1,140 +1,84 @@
-# JOJIハウス管理システム(jojihouse-system)
+# JOJIハウス管理システム
 
-本システムは姫雛ガジェット研究所の実作業場である**JOJIハウス**の諸々を管理するためのシステムです。
+姫雛ガジェット研究所の作業場「**JOJIハウス**」の、入退室と入場料を管理するシステムのバックエンド（Web API）です。
 
-# API
+## できること
 
-## API エンドポイント一覧
+- **入退室の記録**: 会員カードのバーコードで打刻し、在室メンバーと入退室ログを管理
+- **入場可能回数の管理**: 利用した日数分を消費。日付は午前1時に切り替わり、同じ日の再入場では減らない。`house-admin` ロールは対象外
+- **支払いの記録**: 回数券の購入などを記録し、月ごとに集計
+- **Discord通知**: 入退室のお知らせと、24時間を超えて在室しているメンバーがいるときの管理者向けアラート
+- **バックアップ**: 1時間ごとにDBをNASへ保存
 
-### ユーザー関連
-| メソッド | エンドポイント | 説明 | リクエスト | レスポンス |
-|----------|--------------|------|-----|-----|
-| `POST`   | `/users/`  | ユーザーを新規作成 | CreateUser |
-| `GET`    | `/users/`  | すべてのユーザーを取得 | |
-| `GET`    | `/users/:user_id` | 指定したユーザーの情報を取得 | |
-| `PATCH`  | `/users/:user_id` | 指定したユーザーの情報を部分更新 | UpdateUser |
-| `DELETE` | `/users/:user_id` | 指定したユーザーを削除 | |
-| `GET`    | `/users/:user_id/logs` | 該当ユーザに関連するログを取得 | |
+## 構成
 
-### ロール管理
-| メソッド | エンドポイント | 説明 | リクエスト | レスポンス |
-|----------|--------------|------|-----|-----|
-| `GET`    | `/roles` | 全てのロールを取得 | |
-| `GET`    | `/users/:user_id/roles` | 指定したユーザーのロールを取得 | |
-| `POST`   | `/users/:user_id/roles` | 指定したユーザーにロールを追加 | AddRole |
-| `DELETE` | `/users/:user_id/roles/:role_id` | 指定したユーザーからロールを削除 | |
+- **API**: Go / Gin
+- **PostgreSQL**: ユーザー、ロール、在室メンバー
+- **MongoDB**: 入退室、入場可能回数、支払いのログ
 
----
+関連リポジトリ
 
-### 入退室管理
-| メソッド | エンドポイント | 説明 | リクエスト | レスポンス |
-|----------|--------------|------|-----|-----|
-| `POST`   | `/entrance/` | 入退室を記録 | Entrance |
-| `GET`    | `/entrance/current` | 在室ユーザ一覧を取得 | |
-| `GET`    | `/entrance/logs` | すべての入退室ログを取得 | |
-| `GET`    | `/entrance/logs/:user_id` | 指定したユーザーの入退室ログを取得 | |
+- [jojihouse-system-web](https://github.com/jojilab/jojihouse-system-web): Web画面（非公開）
+- [jojihouse-entrance-kiosk](https://github.com/jojilab/jojihouse-entrance-kiosk): 玄関の打刻端末
 
----
+## 開発環境
 
-### 支払い管理
+DockerとMakeが必要です。Web画面も使う場合は、`jojihouse-system-web` を同じ階層にcloneしてください。
 
-| メソッド | エンドポイント | 説明 | リクエスト | レスポンス |
-|----------|--------------|------|-----|-----|
-| `GET`   | `/payment/` | すべての支払いログを取得 | |
-| `POST`   | `/payment/` | 支払いを記録 | Payment |
-| `GET`   | `/payment/monthly?year=:year&month=:month` | 指定月の支払いログを取得 | |
-| `POST`   | `/kaisuken/` | 入場料支払いを記録 | BuyKaisuken |
+```sh
+git clone git@github.com:jojilab/jojihouse-system.git
+git clone git@github.com:jojilab/jojihouse-system-web.git
+cd jojihouse-system
+cp .env.sample .env
+make dev
+```
 
----
+Discordに通知しない場合は、`.env` の `WEBHOOK_URL` と `WEBHOOK_HOUSE_ADMIN_URL` を空にします。
 
+- Web画面: http://localhost:1024
+- API: http://localhost:8080
+- pgweb（PostgreSQLの閲覧）: http://localhost:8081
 
-# データベース
+Goのコードは、保存すると自動で再ビルドされます。停止は `make dev/down` です。
 
-## PostgreSQL
+最初はユーザーがいないので、登録してから打刻を試します。
 
-### ユーザー(users)
+```sh
+curl -X POST localhost:8080/users -H 'Content-Type: application/json' \
+  -d '{"name":"テスト","barcode":"12345670","remaining_entries":10}'
 
-`users` テーブルでは、オフィスの利用メンバーの情報を管理します。
+curl -X POST localhost:8080/entrance -H 'Content-Type: application/json' \
+  -d '{"barcode":"12345670","type":"auto"}'
+```
 
-| フィールド名 | データタイプ | 説明 | 備考 |
-|-------------|------|------|------|
-| id | SERIAL | 内部処理用 | primary key |
-| name | VARCHAR(255) | 名前 | NOT NULL |
-| description | TEXT | 概要（任意） |  |
-| barcode | VARCHAR(64) | カードに印刷するバーコード（EAN-8） | 8桁の数字 NOT NULL |
-| contact | VARCHAR(255) | 連絡先（Xアカウントなど） |  |
-| remaining_entries | INT | 入場可能回数 | 入場ごとに減少 |
-| registered_at | TIMESTAMP WITH TIME ZONE | 登録日 |  |
-| total_entries | INT | 総入場回数 |  |
-| allergy | VARCHAT(255) | アレルギー | |
-| number | INT | 会員番号 | UNIQUE |
+テスト（Goが必要です）
 
-### ロール(roles)
+```sh
+cd jojihouse-system && go test ./...
+```
 
-| フィールド名 | データタイプ | 説明 | 備考 |
-|-------------|------|------|------|
-| id | SERIAL | ロールid | |
-| name | VARCHAR(255) | ロール名 | |
+## 本番環境
 
-初期データ  
-|name|説明|
-|---|---|
-|member|一般Labメンバー|
-|student|学生|
-|system-admin|システム管理者|
-|house-admin|家賃負担者|
-|guest|ゲスト(ラボメン以外, 使うことある？)|
+`.env` を本番用の値にして起動します。バックアップ先のNASに接続できないと、`make up` は失敗します。
 
-### ロール用中間テーブル(user_roles)
+- `make up`: ビルドして起動
+- `make down`: 停止
+- `make deploy`: リモートに更新があれば、停止、pull、起動まで行う
+- `make dump`: DBを今すぐバックアップ
 
-| フィールド名 | 説明 | 備考 |
-|-------------|------|------|
-|user_id|メンバーID| REFERENCES users(id) |
-|role_id|ロールID| REFERENCES roles(id) |
-|(user_id, role_id)| | Primary Key | 
+APIのログは `log/jojihouse/` に出力されます。
 
-### 在室ユーザー(current_users)
+> [!WARNING]
+> - APIには認証がありません。インターネットに公開せず、LAN内で使ってください。
+> - 開発用と本番用は、同じコンテナ名と `data/` を使います。本番機で `make dev` を実行しないでください。
 
-| フィールド名 | データタイプ | 説明 | 備考 |
-|-------------|------|------|------|
-| user_id | INT | ユーザーID | REFERENCES users(id) ON DELETE CASCADE |
-| entered_at | TIMESTAMP WITH TIME ZONE | 入場時間 | NOT NULL |
+## 仕様
 
+- APIのエンドポイント: [`jojihouse-system/api/router`](jojihouse-system/api/router)
+- PostgreSQLのスキーマ: [`script/db-init/postgres`](script/db-init/postgres)
+- MongoDBのデータ構造: [`jojihouse-system/internal/model`](jojihouse-system/internal/model)
+- 環境変数: [`.env.sample`](.env.sample)
 
-## MongoDB
+## ライセンス
 
-### 入退室ログ(access_log)
-
-`access_log` コレクションでは、メンバーの入退室の記録を管理します。
-
-| フィールド名 | 説明 | 備考 |
-|-------------|------|------|
-| log_id | 内部処理用 | primary key |
-| user_id | users テーブルと紐づけ |  |
-| time | 入退出の時刻 |  |
-| access_type | 入退室の種類 | "entry" or "exit" |
-
-### 入場可能回数ログ(remaining_entries_log)
-
-`remaining_entries_log` コレクションでは、入場可能回数の変更履歴を管理します。
-
-| フィールド名 | 説明 | 備考 |
-|-------------|------|------|
-| log_id | 内部処理用 | primary key |
-| user_id | users テーブルと紐づけ |  |
-| previous_entries | 変更前の入場可能回数 |  |
-| new_entries | 変更後の入場可能回数 |  |
-| reason | 追加理由 |  |
-| updated_by | 変更を行った管理者名 |  |
-| updated_at | 変更日時 |  |
-
-### 支払いログ(payment_log)
-
-| フィールド名 | 説明 | 備考 |
-|-------------|------|------|
-| log_id | 内部処理用 | primary key |
-| user_id | users テーブルと紐づけ |  |
-| time | 支払い日時 |  |
-| description | 説明 |  |
-| amount | 金額 |  |
-| payway | 支払い方法 | "cash" or "olive" |
+[GPL-3.0](LICENSE)
