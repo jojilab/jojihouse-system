@@ -30,6 +30,20 @@ services:
     depends_on:
       - postgreSql
 
+  # API仕様書(docs/swagger.yaml)の閲覧用
+  swagger-ui:
+    image: swaggerapi/swagger-ui
+    container_name: swagger-ui
+    ports:
+      - "8082:8080"
+    environment:
+      SWAGGER_JSON: /docs/swagger.yaml
+      # 画面からAPIを実行する機能は使わない
+      SUPPORTED_SUBMIT_METHODS: "[]"
+    volumes:
+      - ./docs:/docs:ro
+    restart: always
+
   mongoDb:
     image: mongo:4.4.18
     container_name: mongoDb
